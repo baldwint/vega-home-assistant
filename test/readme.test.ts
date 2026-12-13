@@ -5,7 +5,7 @@ import {compile} from 'vega-lite';
 import {parse, type Tags} from 'yaml';
 import {normalizeEntities} from '../src/data.js';
 import {chartSpec, injectData, resolveSources} from '../src/spec.js';
-import type {HomeAssistant, Row, VegaCardConfig} from '../src/types.js';
+import type {HomeAssistant, Row, SourceConfig, VegaCardConfig} from '../src/types.js';
 
 /** The examples in the README are what people and assistants copy, so make sure that they run. */
 
@@ -40,8 +40,13 @@ const examples = [...readme.matchAll(/```yaml\n([\s\S]*?)```/g)].map((match) =>
 const hass = {states: {}} as HomeAssistant;
 
 /** A few rows of the shape that a source of this type produces. */
-function sampleRows(type: string, entities: {entity: string; name?: string}[]): Row[] {
-  return entities.flatMap((ref, i) =>
+function sampleRows(source: SourceConfig): Row[] {
+  if (source.type === 'template') {
+    // Template rows have whatever fields the template renders. The README examples render `time` and `value`.
+    return [0, 1, 2, 3].map((step) => ({time: Date.UTC(2026, 0, 1) + step * 3_600_000, value: 0.1 * step}));
+  }
+  const type = source.type;
+  return normalizeEntities(source.entities).flatMap((ref, i) =>
     [0, 1, 2, 3].map((step) => {
       const time = Date.UTC(2026, 0, 1) + (step * 4 + i) * 60_000;
       const base = {entity_id: ref.entity, name: ref.name ?? ref.entity, time, unit: null};
@@ -58,7 +63,7 @@ function sampleRows(type: string, entities: {entity: string; name?: string}[]): 
 async function run(config: VegaCardConfig) {
   const rows = new Map<string, Row[]>();
   for (const [name, source] of Object.entries(resolveSources(config))) {
-    rows.set(name, sampleRows(source.type, normalizeEntities(source.entities)));
+    rows.set(name, sampleRows(source));
   }
   const {spec: sized, mode} = chartSpec(config, hass);
   const spec = injectData(sized, mode, rows);

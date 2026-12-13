@@ -3,6 +3,7 @@ import {
   normalizeEntities,
   stateRow,
   statisticsRow,
+  templateRows,
   windowMs,
   type CompressedState,
   type EntityRef,
@@ -17,6 +18,7 @@ import type {
   SourceConfig,
   StatesSourceConfig,
   StatisticsSourceConfig,
+  TemplateSourceConfig,
   Unsubscribe,
 } from './types.js';
 
@@ -202,6 +204,63 @@ export class StatesSource implements Source {
   }
 }
 
+/** An event of a `render_template` subscription. */
+export type RenderTemplateMessage = {result: unknown} | {error: string; level?: string};
+
+/** Rows rendered by a Home Assistant template, rendered again whenever the entities or times it uses change. */
+export class TemplateSource implements Source {
+  private callbacks?: SourceCallbacks;
+  private unsubscribe?: Promise<Unsubscribe>;
+
+  constructor(private readonly config: TemplateSourceConfig) {
+    if (typeof config.template !== 'string' || config.template.trim() === '') {
+      throw new Error('A template dataset needs a `template`');
+    }
+  }
+
+  start(hass: HomeAssistant, callbacks: SourceCallbacks) {
+    this.callbacks = callbacks;
+    // The websocket library subscribes again after a reconnect, and Home Assistant then sends a full result.
+    this.unsubscribe = hass.connection.subscribeMessage<RenderTemplateMessage>((message) => this.receive(message), {
+      type: 'render_template',
+      template: this.config.template,
+      ...(this.config.variables ? {variables: this.config.variables} : {}),
+      strict: true,
+      report_errors: true,
+    });
+    this.unsubscribe.catch((error) => callbacks.error(error));
+  }
+
+  update() {}
+
+  stop() {
+    this.unsubscribe?.then((unsubscribe) => unsubscribe()).catch(() => undefined);
+    this.unsubscribe = undefined;
+    this.callbacks = undefined;
+  }
+
+  private receive(message: RenderTemplateMessage) {
+    const callbacks = this.callbacks;
+    if (!callbacks) {
+      return;
+    }
+    if ('error' in message) {
+      // Warnings are logged but do not stop a result from arriving.
+      if (message.level === 'WARNING') {
+        console.warn('vega-card: template warning:', message.error);
+      } else {
+        callbacks.error(new Error(message.error));
+      }
+      return;
+    }
+    try {
+      callbacks.change({reset: true, insert: templateRows(message.result)});
+    } catch (error) {
+      callbacks.error(error);
+    }
+  }
+}
+
 export function createSource(name: string, config: SourceConfig): Source {
   switch (config?.type) {
     case 'history':
@@ -210,10 +269,12 @@ export function createSource(name: string, config: SourceConfig): Source {
       return new StatisticsSource(config);
     case 'states':
       return new StatesSource(config);
+    case 'template':
+      return new TemplateSource(config);
     default:
       throw new Error(
         `Dataset "${name}" has unknown type ${JSON.stringify((config as {type?: unknown})?.type)}. ` +
-          'Use "history", "statistics", or "states".',
+          'Use "history", "statistics", "states", or "template".',
       );
   }
 }

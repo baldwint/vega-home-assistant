@@ -125,3 +125,35 @@ export function mergeDelta(pending: Delta | undefined, next: Delta): Delta {
     insert: [...kept, ...(next.insert ?? [])],
   };
 }
+
+/**
+ * Rows from the result of a `render_template` subscription. Home Assistant parses results that look like Python
+ * literals, so a JSON array arrives either as a list or as a string. An ISO `time` becomes milliseconds.
+ */
+export function templateRows(result: unknown): Row[] {
+  let value = result;
+  if (typeof value === 'string') {
+    try {
+      value = JSON.parse(value);
+    } catch (error) {
+      throw new Error(`The template did not render valid JSON: ${(error as Error).message}`);
+    }
+  }
+  if (!Array.isArray(value)) {
+    throw new Error(`The template must render a JSON array of objects, not ${value === null ? 'null' : typeof value}`);
+  }
+  return value.map((row, i) => {
+    if (typeof row !== 'object' || row === null || Array.isArray(row)) {
+      throw new Error(`Item ${i} of the template result is not an object`);
+    }
+    const copy: Row = {...row};
+    if (typeof copy.time === 'string') {
+      const time = Date.parse(copy.time);
+      if (Number.isNaN(time)) {
+        throw new Error(`Item ${i} of the template result has a time that is not a date: ${copy.time}`);
+      }
+      copy.time = time;
+    }
+    return copy;
+  });
+}

@@ -51,7 +51,14 @@ export interface StatesSourceConfig {
   entities: EntityConfig[];
 }
 
-export type SourceConfig = HistorySourceConfig | StatisticsSourceConfig | StatesSourceConfig;
+export interface TemplateSourceConfig {
+  type: 'template';
+  /** A Jinja template that renders to a JSON array of row objects. */
+  template: string;
+  variables?: Record<string, unknown>;
+}
+
+export type SourceConfig = HistorySourceConfig | StatisticsSourceConfig | StatesSourceConfig | TemplateSourceConfig;
 
 export interface VegaCardConfig extends TimeWindowConfig {
   type: string;

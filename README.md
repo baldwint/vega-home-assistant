@@ -198,7 +198,7 @@ Entities are either an entity id or an object with `entity` and an optional `nam
 
 ### Datasets
 
-Every dataset has a `type` and a list of `entities`. All timestamps are milliseconds since the epoch, which Vega and Vega-Lite read as temporal values.
+Every dataset has a `type`. All but `template` take a list of `entities`. All timestamps are milliseconds since the epoch, which Vega and Vega-Lite read as temporal values.
 
 #### `history`
 
@@ -229,6 +229,46 @@ Fields: `entity_id`, `name`, `time` and `start` (start of the period), `end`, on
 The current state of each entity, one row per entity, updated on every state change.
 
 Fields: `entity_id`, `name`, `time` (last updated), `last_changed`, `state`, `value`, `unit`, `attributes`.
+
+#### `template`
+
+Rows rendered by a [template](https://www.home-assistant.io/docs/configuration/templating/), for data that is not in the recorder, such as forecasts, schedules, or values computed from attributes. The template renders a JSON array of objects, one per row. Home Assistant renders it again whenever an entity that it uses changes, and every minute if it uses `now()`. Each result replaces the rows of the dataset.
+
+| Option      | Description                          |
+| ----------- | ------------------------------------ |
+| `template`  | The template. Required.              |
+| `variables` | Variables that the template can use. |
+
+Fields: whatever the template renders. A `time` that is a date string, for example from `isoformat()`, becomes milliseconds since the epoch. Templates are rendered in strict mode, so an undefined variable is an error. Errors are shown below the chart until the template renders again.
+
+```yaml
+type: custom:vega-card
+title: Electricity price today
+data:
+  prices:
+    type: template
+    template: >-
+      {% set ns = namespace(rows=[]) %} {% for hour in state_attr('sensor.nordpool_kwh_se3_eur', 'raw_today') or [] %}
+        {% set ns.rows = ns.rows + [{'time': hour.start.isoformat(), 'value': hour.value}] %}
+      {% endfor %} {{ ns.rows | tojson }}
+spec:
+  $schema: https://vega.github.io/schema/vega-lite/v6.json
+  data:
+    name: prices
+  height: 200
+  mark:
+    type: line
+    interpolate: step-after
+  encoding:
+    x:
+      field: time
+      type: temporal
+      title: null
+    y:
+      field: value
+      type: quantitative
+      title: EUR/kWh
+```
 
 ## Writing charts
 

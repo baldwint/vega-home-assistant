@@ -19,7 +19,7 @@ Run `format`, `typecheck`, `test`, and `build` before committing. CI runs all fo
 
 - `src/vega-card.ts`: the custom element. Lifecycle, sources, resizing, error display. Must not import Vega at runtime, only types.
 - `src/chart.ts`: everything that needs Vega at runtime. Loaded with a dynamic `import()` so that Vega is a separate chunk.
-- `src/sources.ts`: one class per dataset type (`history`, `statistics`, `states`). Each talks to Home Assistant and emits `Delta`s.
+- `src/sources.ts`: one class per dataset type (`history`, `statistics`, `states`, `template`). Each talks to Home Assistant and emits `Delta`s.
 - `src/data.ts`: pure helpers that turn Home Assistant messages into rows, and `mergeDelta`.
 - `src/spec.ts`: pure helpers for specs. Mode detection, the `entities` shorthand, responsive sizing, theme config, initial data injection.
 - `src/types.ts`: config types and the minimal subset of Home Assistant types the card uses.
@@ -46,7 +46,7 @@ Run `format`, `typecheck`, `test`, and `build` before committing. CI runs all fo
 - The shorthand's tooltip uses Vega's `prev_value` window operation, which Vega-Lite passes through but does not declare in its schema. A test covers it.
 - The README section "Writing charts" is what people and assistants follow when they write specs. Put guidance for spec authors there, not here.
 - Examples in the README and the demo follow chart design best practices. Pick the mark and scales that fit the data, for instance no bars for temperatures or other quantities without a meaningful zero.
-- The Home Assistant websocket message shapes (`history/stream`, `recorder/statistics_during_period`) are not covered by tests against a real server. Check changes to `sources.ts` on a real instance.
+- The Home Assistant websocket message shapes (`history/stream`, `recorder/statistics_during_period`, `render_template`) are not covered by tests against a real server. Check changes to `sources.ts` on a real instance.
 - Code style follows the Vega-Lite repository: prettier with the config in `prettier.config.js`, comments only where the reason is not obvious.
 
 ## Releases and HACS

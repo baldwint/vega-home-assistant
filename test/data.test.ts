@@ -6,6 +6,7 @@ import {
   numericValue,
   stateRow,
   statisticsRow,
+  templateRows,
   windowMs,
 } from '../src/data.js';
 import type {HomeAssistant, Row} from '../src/types.js';
@@ -130,5 +131,32 @@ describe('mergeDelta', () => {
     expect(merged.remove!(row(1))).toBe(true);
     expect(merged.remove!(row(7, {extended: true}))).toBe(true);
     expect(merged.remove!(row(7))).toBe(false);
+  });
+});
+
+describe('templateRows', () => {
+  it('accepts a list and a JSON string', () => {
+    const rows = [{time: 1765600000000, elevation: -12.3, level: 'low'}];
+    expect(templateRows(rows)).toEqual(rows);
+    expect(templateRows(JSON.stringify(rows))).toEqual(rows);
+  });
+
+  it('converts an ISO time to milliseconds', () => {
+    expect(templateRows('[{"time": "2026-01-01T01:00:00+01:00", "value": null}]')).toEqual([
+      {time: Date.UTC(2026, 0, 1), value: null},
+    ]);
+  });
+
+  it('copies the rows', () => {
+    const row = {time: 1};
+    expect(templateRows([row])[0]).not.toBe(row);
+  });
+
+  it('rejects results that are not an array of objects', () => {
+    expect(() => templateRows('not json')).toThrow(/valid JSON/);
+    expect(() => templateRows('{"time": 1}')).toThrow(/array/);
+    expect(() => templateRows(42)).toThrow(/array/);
+    expect(() => templateRows([1])).toThrow(/Item 0/);
+    expect(() => templateRows([{time: 'yesterday'}])).toThrow(/not a date/);
   });
 });
