@@ -239,6 +239,7 @@ This section is for people and AI assistants who write specs for the card.
 - `value` is `null` when a state is not a number, for example `unavailable`. Filter with `isValid(datum.value)` where that matters.
 - History is a series of state changes, not evenly sampled. Draw it with `interpolate: step-after`.
 - Leave out `width` so that the chart follows the card. Set `height`.
+- Quote the key `"on"`, for example in the `select` of a parameter. Home Assistant reads YAML 1.1, where a bare `on` is the boolean `true`, and Vega-Lite then ignores it without a warning. The same goes for `off`, `yes`, and `no`.
 - Do not set text or axis colors. They follow the Home Assistant theme in light and dark mode.
 - Follow chart design best practices: pick marks and scales that fit the data, and start bars at zero.
 - Give line charts a tooltip that does not require hitting the line. Use one of the two recipes below.
@@ -284,7 +285,7 @@ spec:
             type: point
             fields: [time, value, name]
             nearest: true
-            on: pointerover
+            'on': pointerover
             clear: pointerout
             toggle: false
       mark: {type: point, opacity: 0}
@@ -350,7 +351,7 @@ spec:
             type: point
             fields: [time, Bedroom, Office] # 2. time and every series
             nearest: true
-            on: pointerover
+            'on': pointerover
             clear: pointerout
             toggle: false
       mark: {type: rule, opacity: 0}

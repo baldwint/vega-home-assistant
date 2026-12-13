@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import {describe, expect, it} from 'vitest';
 import * as vega from 'vega';
 import {compile} from 'vega-lite';
-import {parse} from 'yaml';
+import {parse, type Tags} from 'yaml';
 import {normalizeEntities} from '../src/data.js';
 import {chartSpec, injectData, resolveSources} from '../src/spec.js';
 import type {HomeAssistant, Row, VegaCardConfig} from '../src/types.js';
@@ -19,8 +19,23 @@ function deepFreeze<T>(value: T): T {
 }
 
 const readme = fs.readFileSync(new URL('../README.md', import.meta.url), 'utf8');
+/**
+ * Home Assistant reads YAML 1.1 with PyYAML, where a bare `on` key is the boolean true. Unlike the YAML 1.1 schema of
+ * the yaml package, PyYAML does not read `y` and `n` as booleans.
+ */
+const pyyamlBooleans = (tags: Tags) =>
+  tags.map((tag) =>
+    typeof tag === 'object' && tag.tag === 'tag:yaml.org,2002:bool' && 'test' in tag && tag.test
+      ? {
+          ...tag,
+          test: tag.test.test('y')
+            ? /^(?:[Yy]es|YES|[Tt]rue|TRUE|[Oo]n|ON)$/
+            : /^(?:[Nn]o|NO|[Ff]alse|FALSE|[Oo]ff|OFF)$/,
+        }
+      : tag,
+  );
 const examples = [...readme.matchAll(/```yaml\n([\s\S]*?)```/g)].map((match) =>
-  deepFreeze(parse(match[1]) as VegaCardConfig),
+  deepFreeze(parse(match[1], {version: '1.1', customTags: pyyamlBooleans}) as VegaCardConfig),
 );
 const hass = {states: {}} as HomeAssistant;
 
@@ -68,6 +83,17 @@ async function run(config: VegaCardConfig) {
 describe('README examples', () => {
   it('has examples', () => {
     expect(examples.length).toBeGreaterThanOrEqual(5);
+  });
+
+  it('quotes keys that Home Assistant would read as booleans, such as "on"', () => {
+    const booleanKeys = (value: unknown): string[] =>
+      value && typeof value === 'object'
+        ? Object.entries(value).flatMap(([key, child]) => [
+            ...(key === 'true' || key === 'false' ? [key] : []),
+            ...booleanKeys(child),
+          ])
+        : [];
+    expect(examples.flatMap(booleanKeys)).toEqual([]);
   });
 
   it.each(examples.map((config, i) => [`${i + 1}: ${config.title ?? 'untitled'}`, config] as const))(
