@@ -75,6 +75,8 @@ export class VegaCard extends HTMLElement {
   private frame?: number;
   private timer?: ReturnType<typeof setTimeout>;
   private lastFlush = 0;
+  /** The dataset whose error is shown. A full update of that dataset (a reset) clears it. */
+  private errorDataset?: string;
   private resizeObserver?: ResizeObserver;
 
   static getStubConfig(_hass: HomeAssistant, entities: string[]): Partial<VegaCardConfig> {
@@ -198,6 +200,9 @@ export class VegaCard extends HTMLElement {
       source.start(hass, {
         change: (delta) => {
           if (generation === this.generation) {
+            if (delta.reset && this.errorDataset === name) {
+              this.showError(undefined);
+            }
             this.pending.set(name, mergeDelta(this.pending.get(name), delta));
             this.scheduleFlush();
             settled(name);
@@ -206,6 +211,7 @@ export class VegaCard extends HTMLElement {
         error: (error) => {
           if (generation === this.generation) {
             this.showError(error, `Dataset "${name}"`);
+            this.errorDataset = name;
             settled(name);
           }
         },
@@ -341,6 +347,7 @@ export class VegaCard extends HTMLElement {
   }
 
   private showError(error: unknown, context?: string) {
+    this.errorDataset = undefined;
     if (!this.errorElement) {
       return;
     }
